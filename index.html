@@ -1,0 +1,1074 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>笠原流レシピ帳｜賛否両論・料理のほそ道</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
+    body {
+      font-family: 'Noto Sans JP', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #FAF7F2;
+      color: #1F1D1A;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .safe-bottom { padding-bottom: env(safe-area-inset-bottom, 16px); }
+  </style>
+</head>
+<body class="min-h-screen pb-24">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#FAF7F2]/95 backdrop-blur border-b border-[#E7DFD3]">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-[#1E3A2F] text-[#FAF7F2] text-sm font-bold">笠</span>
+          <h1 class="text-lg font-bold tracking-tight text-[#1F1D1A]">笠原流レシピ帳</h1>
+        </div>
+        <p class="text-[11px] text-[#6B6257] mt-0.5">出典：YouTube「【賛否両論】笠原将弘の料理のほそ道」概要欄 <span id="dataSourceBadge" class="inline-block ml-1 px-1.5 py-0.5 rounded bg-[#E9E2D6] text-[#1F1D1A] font-medium">収録12品</span></p>
+      </div>
+      <div class="flex items-center gap-2">
+        <a href="https://www.youtube.com/@sanpiryoron" target="_blank" rel="noopener noreferrer"
+           class="px-3 py-2 rounded-lg text-xs font-medium bg-white border border-[#E7DFD3] text-[#1F1D1A] hover:bg-[#F3EDE3] transition">
+          公式CH
+        </a>
+        <button id="openAddModalBtn" type="button"
+                class="px-3 py-2 rounded-lg text-xs font-bold bg-[#B45309] text-white hover:bg-[#92400E] transition min-h-[38px]">
+          ＋ 追加
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-3xl mx-auto px-4 pt-4">
+
+    <!-- Home Tab View -->
+    <section id="viewHome" class="space-y-4">
+      <!-- Today's Pick Banner -->
+      <div class="rounded-2xl bg-gradient-to-br from-[#1E3A2F] to-[#2B4E3F] text-[#FAF7F2] p-4 shadow-sm">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="inline-block px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-medium mb-1.5">迷ったらこれ</span>
+            <h2 class="text-base font-bold">今日の笠原レシピを提案</h2>
+            <p class="text-xs text-[#D6E2DC] mt-0.5">絞り込み条件または全レシピから1品ピックアップ</p>
+          </div>
+          <button id="pickRandomBtn" type="button"
+                  class="shrink-0 px-4 py-2.5 rounded-xl bg-[#D97706] hover:bg-[#B45309] text-white text-xs font-bold shadow transition min-h-[44px]">
+            おまかせ提案
+          </button>
+        </div>
+        <div id="randomPickCard" class="hidden mt-3 pt-3 border-t border-white/15"></div>
+      </div>
+
+      <!-- Search Bar -->
+      <div class="relative">
+        <input id="searchInput" type="search" placeholder="料理名・食材で検索（例：鶏もも、ナス、豆腐、生姜）"
+               class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-[#E7DFD3] text-sm focus:outline-none focus:ring-2 focus:ring-[#B45309] min-h-[46px]">
+        <svg class="w-4 h-4 text-[#8C8275] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z"/>
+        </svg>
+      </div>
+
+      <!-- Category Tabs -->
+      <div id="categoryFilterRow" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+      <!-- Quick Ingredient Tags -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+        <span class="text-[11px] font-medium text-[#6B6257] shrink-0 mr-1">食材:</span>
+        <div id="ingredientTagRow" class="flex items-center gap-1.5"></div>
+      </div>
+
+      <!-- Recipe Count & Reset -->
+      <div class="flex items-center justify-between text-xs text-[#6B6257]">
+        <span id="resultCountLabel">12件のレシピ</span>
+        <button id="resetFiltersBtn" type="button" class="hidden text-[#B45309] font-medium underline">条件をリセット</button>
+      </div>
+
+      <!-- Recipe Grid -->
+      <div id="recipeGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- Favorites Tab View -->
+    <section id="viewFavorites" class="hidden space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold">お気に入りレシピ</h2>
+        <span id="favCountLabel" class="text-xs text-[#6B6257]">0件</span>
+      </div>
+      <div id="favoritesGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- Shopping List Tab View -->
+    <section id="viewShopping" class="hidden space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-bold">買い物リスト</h2>
+          <p class="text-xs text-[#6B6257]">レシピ詳細から未チェックの材料を追加できます</p>
+        </div>
+        <button id="clearCheckedShoppingBtn" type="button"
+                class="px-3 py-2 rounded-lg text-xs font-medium bg-white border border-[#E7DFD3] text-[#6B6257] hover:text-[#1F1D1A] min-h-[38px]">
+          購入済みを削除
+        </button>
+      </div>
+      <div id="shoppingListContainer" class="space-y-2"></div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Navigation (Mobile-First) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-[#E7DFD3] safe-bottom">
+    <div class="max-w-3xl mx-auto grid grid-cols-3">
+      <button type="button" data-tab="home" class="nav-tab-btn py-2.5 flex flex-col items-center justify-center gap-1 text-xs font-bold text-[#1E3A2F] min-h-[56px]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h10"/></svg>
+        <span>レシピ</span>
+      </button>
+      <button type="button" data-tab="favorites" class="nav-tab-btn py-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium text-[#6B6257] min-h-[56px]">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>
+        <span>お気に入り</span>
+      </button>
+      <button type="button" data-tab="shopping" class="nav-tab-btn relative py-2.5 flex flex-col items-center justify-center gap-1 text-xs font-medium text-[#6B6257] min-h-[56px]">
+        <div class="relative">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          <span id="shoppingBadge" class="hidden absolute -top-1.5 -right-2.5 px-1.5 py-0.5 rounded-full bg-[#B45309] text-white text-[10px] font-bold leading-none">0</span>
+        </div>
+        <span>買い物リスト</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Recipe Detail Modal -->
+  <div id="recipeModal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center">
+    <div class="bg-[#FAF7F2] w-full max-w-2xl max-h-[92vh] sm:rounded-2xl rounded-t-2xl flex flex-col overflow-hidden shadow-xl">
+      <!-- Modal Header -->
+      <div class="px-4 py-3 bg-white border-b border-[#E7DFD3] flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="modalCategoryBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E9E2D6] text-[#1F1D1A] shrink-0"></span>
+          <span id="modalServingsBadge" class="text-xs text-[#6B6257] truncate"></span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="toggleFontBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F3EDE3] text-[#1F1D1A] min-h-[36px]">
+            文字: 標準
+          </button>
+          <button id="toggleWakeLockBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-[#F3EDE3] text-[#1F1D1A] min-h-[36px]">
+            画面維持 OFF
+          </button>
+          <button id="closeModalBtn" type="button" aria-label="閉じる"
+                  class="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B6257] hover:bg-[#F3EDE3]">
+            ✕
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Body -->
+      <div id="modalBody" class="p-4 sm:p-6 overflow-y-auto space-y-5 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Add Recipe Modal -->
+  <div id="addRecipeModal" class="hidden fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center">
+    <div class="bg-[#FAF7F2] w-full max-w-lg max-h-[90vh] sm:rounded-2xl rounded-t-2xl flex flex-col overflow-hidden shadow-xl">
+      <div class="px-4 py-3 bg-white border-b border-[#E7DFD3] flex items-center justify-between">
+        <h3 class="text-base font-bold">動画概要欄からレシピを追加</h3>
+        <button id="closeAddModalBtn" type="button" class="w-9 h-9 rounded-lg flex items-center justify-center text-[#6B6257] hover:bg-[#F3EDE3]">✕</button>
+      </div>
+      <form id="addRecipeForm" class="p-4 space-y-3 overflow-y-auto text-sm">
+        <div>
+          <label class="block text-xs font-bold text-[#6B6257] mb-1">料理名 *</label>
+          <input id="inputTitle" type="text" required placeholder="例：笠原流 肉じゃが"
+                 class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E7DFD3]">
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-[#6B6257] mb-1">カテゴリ</label>
+            <select id="inputCategory" class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E7DFD3]">
+              <option value="肉・主菜">肉・主菜</option>
+              <option value="魚介">魚介</option>
+              <option value="野菜・副菜">野菜・副菜</option>
+              <option value="ご飯・鍋">ご飯・鍋</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#6B6257] mb-1">分量</label>
+            <input id="inputServings" type="text" placeholder="例：2〜3人前"
+                   class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E7DFD3]">
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#6B6257] mb-1">YouTube動画URL *</label>
+          <input id="inputUrl" type="url" required placeholder="https://www.youtube.com/watch?v=..."
+                 class="w-full px-3 py-2.5 rounded-xl bg-white border border-[#E7DFD3]">
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#6B6257] mb-1">材料（1行に1つずつ）*</label>
+          <textarea id="inputIngredients" rows="4" required placeholder="鶏もも肉 1枚&#10;醤油 大さじ2&#10;みりん 大さじ2"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-[#E7DFD3]"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-[#6B6257] mb-1">作り方（1行に1工程ずつ）*</label>
+          <textarea id="inputSteps" rows="4" required placeholder="鶏肉を一口大に切る。&#10;フライパンで皮目から焼く。"
+                    class="w-full px-3 py-2 rounded-xl bg-white border border-[#E7DFD3]"></textarea>
+        </div>
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button id="exportJsonBtn" type="button" class="px-3 py-2.5 rounded-xl text-xs font-medium bg-white border border-[#E7DFD3] text-[#6B6257]">
+            データ書出(JSON)
+          </button>
+          <button type="submit" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-[#1E3A2F] text-white hover:bg-[#162C23] min-h-[44px]">
+            登録する
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-[#1F1D1A] text-white text-xs font-medium shadow-lg transition-opacity"></div>
+
+  <script>
+    const INITIAL_RECIPES = [
+      {
+        id: 'eE-L3C2Xcj0',
+        title: '鶏もも肉の照り焼き',
+        subtitle: '皮パリッ中しっとり・黄身おろし添え',
+        category: '肉・主菜',
+        servings: '2人前',
+        duration: '17:13',
+        publishedAt: '2023-09-09',
+        url: 'https://www.youtube.com/watch?v=eE-L3C2Xcj0',
+        tags: ['鶏もも肉', '大根', '卵黄', 'ししとう'],
+        ingredients: [
+          { group: '基本の材料', items: ['鶏もも肉 1枚（約300g）', 'ししとう 6本', '大根 100g', '卵黄 1個', 'サラダ油 小さじ2', '塩 少々', 'かつお節 少々'] },
+          { group: '合わせ調味料 A', items: ['酒 大さじ1', 'みりん 大さじ1', '醤油 大さじ1', '砂糖 大さじ1', '水 大さじ1'] }
+        ],
+        steps: [
+          'ししとうはヘタを切り、包丁で切り込みを入れる。',
+          '大根はすりおろして水気を切る。卵黄と混ぜ合わせ、塩少々で味を調えて「黄身おろし」を作る。',
+          '鶏肉は余分な脂や筋を取り除き、厚みが均一になるよう下処理する。',
+          'フライパンにサラダ油をひき、③の鶏肉を皮目から入れて中火で軽く押さえながら7〜8分焼き目をつける。空いたスペースでししとうも焼く。',
+          '鶏肉を裏返して弱火にし、3〜4分焼く。',
+          '余分な油を拭き取り、Aを加えて煮絡める。食べやすい大きさに切って器に盛り、塩とかつお節を振ったししとう、黄身おろしを添える。'
+        ]
+      },
+      {
+        id: 'smWcE-XxM-I',
+        title: '酢鶏（すどり）',
+        subtitle: '鶏もも肉で作る懐かしいケチャップ甘酢',
+        category: '肉・主菜',
+        servings: '2〜3人前',
+        duration: '15:03',
+        publishedAt: '2025-05-07',
+        url: 'https://www.youtube.com/watch?v=smWcE-XxM-I',
+        tags: ['鶏もも肉', '玉ねぎ', 'ピーマン', 'にんじん', 'しいたけ'],
+        ingredients: [
+          { group: '基本の材料', items: ['鶏もも肉 1枚（約300g）', '玉ねぎ 1/2個', 'しいたけ 3枚', 'にんじん 100g', 'ピーマン 2個', '片栗粉 適量', 'サラダ油 適量'] },
+          { group: '下味 A', items: ['塩 小さじ1/2', '砂糖 小さじ1', 'コショウ 少々', '酒 大さじ1'] },
+          { group: '甘酢あん B', items: ['酢 大さじ3', 'レモン汁 大さじ1', '水 大さじ3', '砂糖 大さじ2', '醤油 小さじ1/2', 'ケチャップ 大さじ3', '片栗粉 小さじ1'] }
+        ],
+        steps: [
+          '鶏肉は一口大に切り、Aを揉み込んで15分ほど置く。片栗粉をまぶす。',
+          '玉ねぎ・しいたけは一口大、にんじんは小さめの乱切り、ピーマンは種とヘタを取り乱切りにする。',
+          'フライパンに多めのサラダ油を熱し、①の鶏肉を中火で約5分揚げ焼きにして取り出す。',
+          '同じフライパンでにんじんを中火で約2分、しいたけを加えて約30秒炒めて取り出す。続いて玉ねぎを約1分、ピーマンを加えて約20秒炒めて取り出す。',
+          'フライパンの油を拭き取り、よく混ぜたBを入れて中火にかける。混ぜながら加熱し、一度沸かしてとろみをつける。',
+          '取り出しておいた鶏肉と野菜を戻し、弱火で手早く絡めて器に盛る。'
+        ]
+      },
+      {
+        id: 'k1aEGQ639aw',
+        title: '鶏のニンニク焼き',
+        subtitle: '香川名物“骨付鳥”風のパンチある一皿',
+        category: '肉・主菜',
+        servings: '2人前',
+        duration: '13:24',
+        publishedAt: '2026-04-01',
+        url: 'https://www.youtube.com/watch?v=k1aEGQ639aw',
+        tags: ['鶏もも肉', 'ニンニク', 'キャベツ', 'レモン'],
+        ingredients: [
+          { group: '基本の材料', items: ['鶏もも肉 1枚', 'ニンニク 2片', 'キャベツ 1/6玉', 'サラダ油 適量', '醤油 小さじ1', '粗挽き黒コショウ 少々', 'レモン 適量'] },
+          { group: '揉み込み用 A', items: ['おろしニンニク 小さじ2', '鶏ガラスープの素 小さじ1', '砂糖 小さじ1', '酒 大さじ1'] }
+        ],
+        steps: [
+          '鶏肉は余分な処理をして数カ所切り込みを入れ、厚みを均一にする。ボウルに入れてAを揉み込み、約15分置く。',
+          'ニンニクは皮をむいて潰し、キャベツはざく切りにする。',
+          'フライパンにサラダ油大さじ1を熱し、①を皮目から入れて中火でカリッと焼く。焦げを拭き取り、油大さじ1を足して弱火で両面じっくり火を通す（目安約10分）。',
+          '鶏肉に火が通ったら取り出す。残った油にサラダ油大さじ2を足し、潰したニンニクをきつね色になるまで揚げる。',
+          '鶏肉を一口大に切って器に盛り、醤油小さじ1と黒コショウを振る。④の熱々の油を回しかけ、キャベツとレモンを添える。'
+        ]
+      },
+      {
+        id: 'LHzmslSJkiM',
+        title: '豚の新生姜焼き',
+        subtitle: '一番簡単で一番ウマい笠原流生姜焼き',
+        category: '肉・主菜',
+        servings: '1〜2人前',
+        duration: '14:43',
+        publishedAt: '2023-07-22',
+        url: 'https://www.youtube.com/watch?v=LHzmslSJkiM',
+        tags: ['豚肉', '生姜', '玉ねぎ', 'キャベツ'],
+        ingredients: [
+          { group: '基本の材料', items: ['豚薄切り肉 250g', '新生姜 40g', '玉ねぎ 1/2個', 'キャベツ 1/6玉', 'サラダ油 大さじ1', 'マヨネーズ お好みで'] },
+          { group: '合わせ調味料 A', items: ['砂糖 大さじ1', '酒 大さじ2', '醤油 大さじ2.5', '一味唐辛子 少々'] }
+        ],
+        steps: [
+          '新生姜は軽く水洗いし、皮ごとすりおろす。',
+          '玉ねぎは薄切りにする。',
+          'キャベツは千切りにして水にさらし、水気を切って冷蔵庫で冷やしておく。',
+          'フライパンにサラダ油をひいて中火で熱し、玉ねぎを炒める。',
+          '玉ねぎがしんなりしたら豚肉を加えて炒め合わせる。火が通ったらAを加えて煮立たせる（※砂糖を先に入れて軽く炒めると照りが出る）。',
+          '最後に①のおろし生姜を加えて全体にさっと絡める。',
+          '③のキャベツと⑥を器に盛り、お好みでマヨネーズを添える。'
+        ]
+      },
+      {
+        id: 'fK4BPPT7Fk0',
+        title: 'ブリの照り焼き',
+        subtitle: 'ポイントさえ押さえれば失敗しない王道レシピ',
+        category: '魚介',
+        servings: '4人前',
+        duration: '17:53',
+        publishedAt: '2024-01-10',
+        url: 'https://www.youtube.com/watch?v=fK4BPPT7Fk0',
+        tags: ['ブリ', '大根', 'ししとう'],
+        ingredients: [
+          { group: '基本の材料', items: ['ブリ切り身 4切れ', '大根おろし 適量', 'ししとう 8本', 'かつお節 3g', '薄力粉 適量', '塩 少々', 'サラダ油 大さじ1'] },
+          { group: '照り焼きダレ A', items: ['酒 50cc', 'みりん 50cc', '醤油 20cc'] }
+        ],
+        steps: [
+          'ししとうはヘタを切り、包丁で切り込みを入れる。',
+          'ブリはキッチンペーパーで水気をよく拭き取り、薄力粉を薄くまぶす。',
+          'フライパンにサラダ油を熱し、ししとうを中火で焼いて取り出し、塩とかつお節を絡める。',
+          'フライパンにブリの盛り付ける面を下にして入れ、しっかり焼き色をつける。',
+          '裏返して反対側も香ばしく焼き、フライパンの側面に立てかけて皮目も焼く。',
+          '余分な脂を拭き取り、Aを加えて煮立たせ、ブリに煮絡める（※煮汁にとろみがつく直前が目安）。',
+          '器に盛り、大根おろしとししとうを添える。'
+        ]
+      },
+      {
+        id: 'yi_zpgFV350',
+        title: '牡蠣のしぐれ煮',
+        subtitle: 'ふっくら仕上げるプロの技・ご飯やお酒に',
+        category: '魚介',
+        servings: '作り置き（牡蠣500g分）',
+        duration: '14:33',
+        publishedAt: '2026-11-28',
+        url: 'https://www.youtube.com/watch?v=yi_zpgFV350',
+        tags: ['牡蠣', '生姜', '長ねぎ'],
+        ingredients: [
+          { group: '基本の材料', items: ['むき牡蠣（加熱用） 500g', '生姜 20g', '刻みねぎ 適量', '塩 少々（約1%塩水用）'] },
+          { group: '煮汁 A', items: ['醤油 80cc', '酒 80cc', 'みりん 80cc', '砂糖 30g'] }
+        ],
+        steps: [
+          '牡蠣は約1%の塩水で優しく洗い、キッチンペーパーで水気を拭き取る。',
+          '生姜は皮をむいて千切りにし、さっと水にさらす。',
+          '鍋にAを入れて火にかけ、沸騰したら牡蠣を入れる。時々混ぜながらふっくらするまで優しく火を通し、一度牡蠣を取り出す。',
+          '残った煮汁に生姜を加えて煮詰める。とろみがついたら牡蠣を戻し入れ、全体に絡める。',
+          '器に盛り、刻みねぎを散らす。'
+        ]
+      },
+      {
+        id: '5VhMFaj4yjo',
+        title: '無限小松菜',
+        subtitle: 'さきいか＆塩昆布の旨みが絡むやみつき副菜',
+        category: '野菜・副菜',
+        servings: '2〜3人前',
+        duration: '12:50',
+        publishedAt: '2025-02-12',
+        url: 'https://www.youtube.com/watch?v=5VhMFaj4yjo',
+        tags: ['小松菜', '塩昆布', 'ニンニク', 'レモン'],
+        ingredients: [
+          { group: '基本の材料', items: ['小松菜 2束', 'さきいか 40g', '塩昆布 10g', '醤油 大さじ1', '韓国のり 適量', 'すだち（またはレモン） 1個'] },
+          { group: '和え衣 A', items: ['かつお節 5g', 'おろしニンニク 小さじ1/2', 'ごま油 大さじ1', '塩 少々', '砂糖 少々', '一味唐辛子 少々'] }
+        ],
+        steps: [
+          '小松菜はよく洗い、3cm幅に切る。',
+          'さきいかと塩昆布を粗く刻む。',
+          '熱湯で①の小松菜を約20秒サッと茹でてザルに上げる。ボウルに移し、温かいうちに醤油大さじ1を回しかけてから水気をしっかり絞る。',
+          '②のさきいか・塩昆布とAを加えてよく和える。',
+          '器に盛り、韓国のりを散らしてすだち（またはレモン）を添える。'
+        ]
+      },
+      {
+        id: 'ghXME-e4jG4',
+        title: '究極の無限ナス',
+        subtitle: '香味野菜と甘辛味噌オイスターだれが絶品',
+        category: '野菜・副菜',
+        servings: '2〜3人前',
+        duration: '17:04',
+        publishedAt: '2025-06-21',
+        url: 'https://www.youtube.com/watch?v=ghXME-e4jG4',
+        tags: ['ナス', '生姜', '長ねぎ', 'みょうが'],
+        ingredients: [
+          { group: '基本の材料', items: ['ナス 4本', 'みょうが 2個', '生姜 15g', '万能ねぎ 3本', '長ねぎ 1/3本', 'サラダ油 大さじ2', 'ごま油 小さじ1', 'かつお節 少々', '白ごま 適量', '一味唐辛子 少々'] },
+          { group: '合わせ調味料 A', items: ['砂糖 大さじ1.5', '味噌 小さじ2', '片栗粉 小さじ1', 'オイスターソース 大さじ1', '醤油 大さじ2', '酒 大さじ4'] }
+        ],
+        steps: [
+          'ナスはヘタを取り、縦半分に切って斜めに隠し包丁を入れ、一口大に切る。ボウルに入れて水を張り、キッチンペーパーをかぶせて10分以上さらし、水気を拭き取る。',
+          'みょうが・生姜・長ねぎはみじん切り、万能ねぎは小口切りにする。',
+          'Aをよく混ぜ合わせておく。',
+          'フライパンにサラダ油大さじ2とごま油小さじ1を熱し、ナスを皮目から中火で焼く。途中で返して焼き色がついたら取り出す（目安約8分）。',
+          'フライパンに②の香味野菜を入れて弱火でサッと炒め、③のAを加えて混ぜながら中火で沸かす。ナスを戻して手早く絡める。',
+          '器に盛り、かつお節、白ごま、一味唐辛子を振る。'
+        ]
+      },
+      {
+        id: 'V5Y29AOdlYU',
+        title: 'ナスの蒲焼き',
+        subtitle: 'まるでうなぎ!? 湯がいて焼く驚きの食感',
+        category: '野菜・副菜',
+        servings: '3〜4人前',
+        duration: '16:25',
+        publishedAt: '2026-09-05',
+        url: 'https://www.youtube.com/watch?v=V5Y29AOdlYU',
+        tags: ['ナス', 'ご飯', 'のり'],
+        ingredients: [
+          { group: '基本の材料', items: ['ナス 4本', '刻みのり 適量', 'ご飯 適量', 'サラダ油 大さじ2', '片栗粉 適量', '粉山椒 適量'] },
+          { group: '蒲焼きダレ A', items: ['酒 大さじ4', 'みりん 大さじ2', '醤油 大さじ4', '水 大さじ2', '砂糖 大さじ1.5'] }
+        ],
+        steps: [
+          'ナスのヘタを取り、鍋に湯を沸かして蓋をし、柔らかくなるまで約10分茹でて冷水にとる。',
+          '水気を拭き取り、包丁で開いて厚みを均一にし、両面に片栗粉をまぶす。',
+          'フライパンにサラダ油大さじ2を熱し、②のナスを両面こんがり焼く。余分な油を拭き取り、Aを加えてとろみがつくまで軽く煮絡める。',
+          '器にご飯をよそってタレをかけ、刻みのりを散らしてナスをのせ、粉山椒を振る。'
+        ]
+      },
+      {
+        id: 'KYGUw7-mo8g',
+        title: '漬け豆腐',
+        subtitle: '半日漬けると冷奴が劇的に旨くなる特製ダレ',
+        category: '野菜・副菜',
+        servings: '3〜4人前',
+        duration: '13:40',
+        publishedAt: '2026-09-16',
+        url: 'https://www.youtube.com/watch?v=KYGUw7-mo8g',
+        tags: ['豆腐', '長ねぎ', '生姜', '塩昆布'],
+        ingredients: [
+          { group: '基本の材料', items: ['絹ごし豆腐 2丁', '長ねぎ 1本', '刻みねぎ お好みで', 'サラダ油 大さじ1', 'ごま油 小さじ1', '白ごま 少々', '一味/七味唐辛子 少々', 'おろし生姜 小さじ1'] },
+          { group: '漬けダレ A', items: ['水 100cc', '酒 100cc', 'みりん 100cc', '醤油 100cc', '砂糖 大さじ1.5', 'かつお節 3g', '刻み塩昆布 15g'] }
+        ],
+        steps: [
+          '豆腐をキッチンペーパーで包み、冷蔵庫にしばらく置いて水切りする。',
+          '長ねぎをみじん切りにする。',
+          'フライパンにサラダ油大さじ1とごま油小さじ1を熱し、②の長ねぎを弱〜中火できつね色になるまでじっくり炒める。',
+          'Aを加えて火にかけ、沸騰したら火を止める。おろし生姜小さじ1を加えて混ぜ、冷ます。',
+          '①の豆腐を一口大に切って保存容器に入れ、④の漬けダレを注いでラップをし、冷蔵庫で1時間以上（※理想は半日以上）漬ける。',
+          '器に盛り、刻みねぎ・白ごま・唐辛子を振る。'
+        ]
+      },
+      {
+        id: '_RP99g928Vw',
+        title: 'かしわめし',
+        subtitle: '炊飯器でも絶品！くるみがアクセントの鶏炊き込みご飯',
+        category: 'ご飯・鍋',
+        servings: '2〜3人前',
+        duration: '18:50',
+        publishedAt: '2023-10-28',
+        url: 'https://www.youtube.com/watch?v=_RP99g928Vw',
+        tags: ['鶏もも肉', 'にんじん', 'しめじ', 'ごぼう', 'ご飯'],
+        ingredients: [
+          { group: '基本の材料', items: ['鶏もも肉 150g', 'にんじん 50g', 'しめじ 1/2パック', 'ごぼう 50g', 'くるみ 30g', '米 2合', '白ごま 少々'] },
+          { group: '炊き込みだし A', items: ['水 340cc', '酒 30cc', '濃口醤油 15cc', '薄口醤油 15cc', 'だし昆布 3g'] },
+          { group: '鶏肉下味 B', items: ['醤油 小さじ1', 'みりん 小さじ1'] }
+        ],
+        steps: [
+          'にんじんは長さ3cmの細切りに、しめじは石づきを取ってほぐす。',
+          'ごぼうはささがき（薄切り）にしてサッと水にさらし水気を切る。くるみは粗く砕く。',
+          '鶏肉は1〜2cm角に切り、Bを揉み込む。',
+          '米を研いで30分浸水させ、ザルに上げて水気を切る。',
+          '土鍋（または炊飯器）に米・A・①・②・③を入れて炊く。',
+          '炊き上がったら刻んだ昆布を添え、お好みで白ごまを振る。'
+        ]
+      },
+      {
+        id: 'HJYqOJjReJE',
+        title: '鶏豆腐鍋',
+        subtitle: '鶏・豆腐・長ねぎだけ！究極スープと卵黄特製タレ',
+        category: 'ご飯・鍋',
+        servings: '4人前',
+        duration: '18:21',
+        publishedAt: '2025-01-11',
+        url: 'https://www.youtube.com/watch?v=HJYqOJjReJE',
+        tags: ['鶏もも肉', '豆腐', '長ねぎ', 'ニンニク', '卵黄'],
+        ingredients: [
+          { group: '基本の材料', items: ['鶏もも正肉 2枚', '木綿豆腐 1丁', '長ねぎ 3本', 'ニンニク 2片', '塩 大さじ1', '黒コショウ 少々'] },
+          { group: '鍋スープ A', items: ['水 1L', '酒 300cc'] },
+          { group: '特製タレ B（2人前）', items: ['水 100cc', '昆布茶 小さじ1/2', '醤油 大さじ3', '砂糖 大さじ1', 'かつお節 5g', '卵黄 2個', '青のり 少々'] }
+        ],
+        steps: [
+          '鶏肉は大きめの一口大に切り、塩（大さじ1）を揉み込んで30分ほど冷蔵庫で馴染ませる。',
+          '長ねぎは1cm幅の斜め切りにし、青い部分は小口切りにする。ニンニクは包丁の腹で潰す。豆腐は8等分に切る。',
+          '鍋に湯を沸かし、①の鶏肉をさっと茹でて水に落とし、水気を切って鍋に入れる。',
+          'A、長ねぎ、ニンニクを加えて中火にかける。沸いたらアクを取り、弱火で20分ほど煮る。',
+          'Bの卵黄・青のり以外を混ぜ合わせて取り皿に1人分ずつ分け、卵黄を1人分につき1個入れ、青のりをのせて特製タレを作る。',
+          '④の水分が減っていたら水を少し足して塩（少々）で味を調える。豆腐を加えて温める程度に煮て、最後に黒コショウを振る。',
+          '長ねぎの小口切りを薬味にのせていただく。'
+        ]
+      }
+    ];
+
+    const CATEGORIES = ['すべて', '肉・主菜', '魚介', '野菜・副菜', 'ご飯・鍋'];
+    const QUICK_TAGS = ['鶏もも肉', '豚肉', 'ブリ', '牡蠣', 'ナス', '小松菜', '豆腐', '長ねぎ', '生姜'];
+
+    const STORAGE_KEY_CUSTOM = 'kasahara_custom_recipes_v1';
+    const STORAGE_KEY_FAVS = 'kasahara_favs_v1';
+    const STORAGE_KEY_SHOPPING = 'kasahara_shopping_v1';
+
+    let state = {
+      recipes: [...INITIAL_RECIPES],
+      favorites: [],
+      shoppingList: [],
+      checkedIngredients: {},
+      completedSteps: {},
+      activeTab: 'home',
+      selectedCategory: 'すべて',
+      selectedTag: '',
+      searchQuery: '',
+      currentRecipeId: null,
+      fontLarge: false,
+      wakeLock: null
+    };
+
+    function loadStorage() {
+      try {
+        const custom = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || '[]');
+        if (Array.isArray(custom) && custom.length) {
+          state.recipes = [...custom, ...INITIAL_RECIPES];
+        }
+        const favs = JSON.parse(localStorage.getItem(STORAGE_KEY_FAVS) || '[]');
+        if (Array.isArray(favs)) state.favorites = favs;
+        const shop = JSON.parse(localStorage.getItem(STORAGE_KEY_SHOPPING) || '[]');
+        if (Array.isArray(shop)) state.shoppingList = shop;
+      } catch (e) { /* storage unavailable in private context */ }
+    }
+
+    function saveStorage() {
+      try {
+        const custom = state.recipes.filter(r => r.isCustom);
+        localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(custom));
+        localStorage.setItem(STORAGE_KEY_FAVS, JSON.stringify(state.favorites));
+        localStorage.setItem(STORAGE_KEY_SHOPPING, JSON.stringify(state.shoppingList));
+      } catch (e) { /* ignore */ }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function getFilteredRecipes() {
+      const q = state.searchQuery.trim().toLowerCase();
+      return state.recipes.filter(r => {
+        if (state.selectedCategory !== 'すべて' && r.category !== state.selectedCategory) return false;
+        if (state.selectedTag && !r.tags.includes(state.selectedTag) && !JSON.stringify(r.ingredients).includes(state.selectedTag)) return false;
+        if (q) {
+          const hay = [r.title, r.subtitle, r.category, ...r.tags, ...r.ingredients.flatMap(g => g.items)].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function categoryColorClass(cat) {
+      switch (cat) {
+        case '肉・主菜': return 'bg-[#FEF3C7] text-[#92400E]';
+        case '魚介': return 'bg-[#DBEAFE] text-[#1E40AF]';
+        case '野菜・副菜': return 'bg-[#DCFCE7] text-[#166534]';
+        case 'ご飯・鍋': return 'bg-[#FCE7F3] text-[#9D174D]';
+        default: return 'bg-[#E9E2D6] text-[#1F1D1A]';
+      }
+    }
+
+    function renderCategoryFilters() {
+      const row = document.getElementById('categoryFilterRow');
+      row.innerHTML = CATEGORIES.map(cat => {
+        const active = state.selectedCategory === cat;
+        return `<button type="button" data-cat="${cat}" class="cat-btn shrink-0 px-3.5 py-2 rounded-full text-xs font-bold transition min-h-[38px] ${
+          active ? 'bg-[#1E3A2F] text-white' : 'bg-white border border-[#E7DFD3] text-[#6B6257] hover:bg-[#F3EDE3]'
+        }">${cat}</button>`;
+      }).join('');
+      row.querySelectorAll('.cat-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedCategory = btn.dataset.cat;
+          renderAll();
+        });
+      });
+    }
+
+    function renderIngredientTags() {
+      const row = document.getElementById('ingredientTagRow');
+      row.innerHTML = QUICK_TAGS.map(tag => {
+        const active = state.selectedTag === tag;
+        return `<button type="button" data-tag="${tag}" class="tag-btn shrink-0 px-2.5 py-1.5 rounded-lg text-xs font-medium transition min-h-[32px] ${
+          active ? 'bg-[#B45309] text-white' : 'bg-[#F3EDE3] text-[#4B433B] hover:bg-[#E7DFD3]'
+        }">${tag}</button>`;
+      }).join('');
+      row.querySelectorAll('.tag-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.selectedTag = state.selectedTag === btn.dataset.tag ? '' : btn.dataset.tag;
+          renderAll();
+        });
+      });
+    }
+
+    function createRecipeCardHTML(r) {
+      const isFav = state.favorites.includes(r.id);
+      const ingCount = r.ingredients.reduce((sum, g) => sum + g.items.length, 0);
+      return `
+        <article class="recipe-card bg-white rounded-2xl border border-[#E7DFD3] p-4 shadow-xs hover:shadow-md transition flex flex-col justify-between cursor-pointer" data-id="${r.id}">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${categoryColorClass(r.category)}">${r.category}</span>
+              <button type="button" class="fav-toggle-btn w-9 h-9 -mr-1.5 -mt-1.5 rounded-full flex items-center justify-center hover:bg-[#FAF7F2]" data-fav-id="${r.id}" aria-label="お気に入り">
+                <svg class="w-5 h-5 ${isFav ? 'text-[#DC2626] fill-[#DC2626]' : 'text-[#A89F91]'}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>
+                </svg>
+              </button>
+            </div>
+            <h3 class="text-base font-bold text-[#1F1D1A] leading-snug">${r.title}</h3>
+            <p class="text-xs text-[#6B6257] mt-1 line-clamp-2">${r.subtitle || ''}</p>
+          </div>
+          <div class="mt-3 pt-3 border-t border-[#F3EDE3] flex items-center justify-between text-[11px] text-[#6B6257]">
+            <span>${r.servings || '2〜3人前'} ・ 材料${ingCount}種</span>
+            <span class="font-medium text-[#B45309]">レシピを見る →</span>
+          </div>
+        </article>
+      `;
+    }
+
+    function bindCardEvents(container) {
+      container.querySelectorAll('.recipe-card').forEach(card => {
+        card.addEventListener('click', (e) => {
+          if (e.target.closest('.fav-toggle-btn')) return;
+          openRecipeModal(card.dataset.id);
+        });
+      });
+      container.querySelectorAll('.fav-toggle-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleFavorite(btn.dataset.favId);
+        });
+      });
+    }
+
+    function renderRecipes() {
+      const filtered = getFilteredRecipes();
+      const grid = document.getElementById('recipeGrid');
+      const countEl = document.getElementById('resultCountLabel');
+      const resetBtn = document.getElementById('resetFiltersBtn');
+
+      countEl.textContent = `${filtered.length}件のレシピ`;
+      const hasFilter = state.selectedCategory !== 'すべて' || state.selectedTag !== '' || state.searchQuery.trim() !== '';
+      resetBtn.classList.toggle('hidden', !hasFilter);
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-[#E7DFD3] p-8 text-center text-sm text-[#6B6257]">条件に一致するレシピが見つかりませんでした。</div>`;
+      } else {
+        grid.innerHTML = filtered.map(createRecipeCardHTML).join('');
+        bindCardEvents(grid);
+      }
+    }
+
+    function renderFavorites() {
+      const favRecipes = state.recipes.filter(r => state.favorites.includes(r.id));
+      document.getElementById('favCountLabel').textContent = `${favRecipes.length}件`;
+      const grid = document.getElementById('favoritesGrid');
+      if (favRecipes.length === 0) {
+        grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-[#E7DFD3] p-8 text-center text-sm text-[#6B6257]">まだお気に入りはありません。カードのハートをタップして保存できます。</div>`;
+      } else {
+        grid.innerHTML = favRecipes.map(createRecipeCardHTML).join('');
+        bindCardEvents(grid);
+      }
+    }
+
+    function renderShoppingList() {
+      const container = document.getElementById('shoppingListContainer');
+      const badge = document.getElementById('shoppingBadge');
+      const uncheckedCount = state.shoppingList.filter(i => !i.checked).length;
+
+      if (uncheckedCount > 0) {
+        badge.textContent = uncheckedCount;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      if (state.shoppingList.length === 0) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-[#E7DFD3] p-8 text-center text-sm text-[#6B6257]">買い物リストは空です。レシピの材料画面から追加できます。</div>`;
+        return;
+      }
+
+      container.innerHTML = state.shoppingList.map(item => `
+        <div class="flex items-center justify-between gap-3 bg-white rounded-xl border border-[#E7DFD3] px-3.5 py-3">
+          <label class="flex items-center gap-3 flex-1 cursor-pointer min-h-[28px]">
+            <input type="checkbox" class="shop-check w-5 h-5 accent-[#1E3A2F] rounded" data-shop-id="${item.id}" ${item.checked ? 'checked' : ''}>
+            <div class="${item.checked ? 'line-through text-[#A89F91]' : 'text-[#1F1D1A]'}">
+              <div class="text-sm font-medium">${item.text}</div>
+              <div class="text-[11px] text-[#8C8275]">${item.recipeTitle}</div>
+            </div>
+          </label>
+          <button type="button" class="shop-del-btn text-xs text-[#8C8275] hover:text-[#DC2626] px-2 py-1" data-del-id="${item.id}">削除</button>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('.shop-check').forEach(cb => {
+        cb.addEventListener('change', () => {
+          const target = state.shoppingList.find(i => i.id === cb.dataset.shopId);
+          if (target) {
+            target.checked = cb.checked;
+            saveStorage();
+            renderShoppingList();
+          }
+        });
+      });
+      container.querySelectorAll('.shop-del-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.shoppingList = state.shoppingList.filter(i => i.id !== btn.dataset.delId);
+          saveStorage();
+          renderShoppingList();
+        });
+      });
+    }
+
+    function toggleFavorite(id) {
+      if (state.favorites.includes(id)) {
+        state.favorites = state.favorites.filter(f => f !== id);
+        showToast('お気に入りから外しました');
+      } else {
+        state.favorites.push(id);
+        showToast('お気に入りに保存しました');
+      }
+      saveStorage();
+      renderAll();
+      if (state.currentRecipeId === id) renderModalContent();
+    }
+
+    function openRecipeModal(id) {
+      state.currentRecipeId = id;
+      renderModalContent();
+      document.getElementById('recipeModal').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+    }
+
+    function closeRecipeModal() {
+      document.getElementById('recipeModal').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+      state.currentRecipeId = null;
+      releaseWakeLock();
+    }
+
+    function renderModalContent() {
+      const r = state.recipes.find(item => item.id === state.currentRecipeId);
+      if (!r) return;
+
+      const isFav = state.favorites.includes(r.id);
+      const checkedMap = state.checkedIngredients[r.id] || {};
+      const stepMap = state.completedSteps[r.id] || {};
+      const textClass = state.fontLarge ? 'text-base leading-relaxed' : 'text-sm leading-relaxed';
+
+      document.getElementById('modalCategoryBadge').textContent = r.category;
+      document.getElementById('modalServingsBadge').textContent = `${r.servings || ''}${r.duration ? ' ・ 動画 ' + r.duration : ''}`;
+
+      const body = document.getElementById('modalBody');
+      body.innerHTML = `
+        <div>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-[#1F1D1A]">${r.title}</h2>
+              <p class="text-xs text-[#6B6257] mt-1">${r.subtitle || ''}</p>
+            </div>
+            <button id="modalFavBtn" type="button" class="shrink-0 px-3 py-2 rounded-xl border border-[#E7DFD3] bg-white text-xs font-bold min-h-[40px]">
+              ${isFav ? '♥ お気に入り済' : '♡ お気に入り'}
+            </button>
+          </div>
+          <div class="mt-3 flex flex-wrap items-center gap-2">
+            <a href="${r.url}" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#DC2626] text-white text-xs font-bold hover:bg-[#B91C1C] min-h-[40px]">
+              ▶ YouTubeで動画を見る
+            </a>
+            <button id="addMissingToShopBtn" type="button"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1E3A2F] text-white text-xs font-bold hover:bg-[#162C23] min-h-[40px]">
+              ＋ 未チェック材料を買い物リストへ
+            </button>
+          </div>
+        </div>
+
+        <!-- Ingredients -->
+        <div class="bg-white rounded-2xl border border-[#E7DFD3] p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#1F1D1A]">材料（タップで自宅にあるものをチェック）</h3>
+          </div>
+          ${r.ingredients.map((grp, gIdx) => `
+            <div class="space-y-1.5">
+              <div class="text-xs font-bold text-[#B45309] pt-1">${grp.group}</div>
+              <div class="divide-y divide-[#F3EDE3]">
+                ${grp.items.map((ing, iIdx) => {
+                  const key = `${gIdx}-${iIdx}`;
+                  const checked = !!checkedMap[key];
+                  return `
+                    <label class="flex items-center gap-3 py-2 cursor-pointer">
+                      <input type="checkbox" class="ing-check w-5 h-5 accent-[#1E3A2F] shrink-0" data-ing-key="${key}" ${checked ? 'checked' : ''}>
+                      <span class="${textClass} ${checked ? 'line-through text-[#A89F91]' : 'text-[#1F1D1A]'}">${ing}</span>
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Steps -->
+        <div class="bg-white rounded-2xl border border-[#E7DFD3] p-4 space-y-3">
+          <h3 class="text-sm font-bold text-[#1F1D1A]">作り方（タップで完了マーク）</h3>
+          <ol class="space-y-2.5">
+            ${r.steps.map((step, sIdx) => {
+              const done = !!stepMap[sIdx];
+              return `
+                <li data-step-idx="${sIdx}" class="step-item flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition ${
+                  done ? 'bg-[#F3EDE3]/60 border-[#E7DFD3] text-[#8C8275]' : 'bg-[#FAF7F2] border-[#E7DFD3] text-[#1F1D1A]'
+                }">
+                  <span class="shrink-0 w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold mt-0.5 ${
+                    done ? 'bg-[#1E3A2F] text-white' : 'bg-[#E9E2D6] text-[#1F1D1A]'
+                  }">${done ? '✓' : sIdx + 1}</span>
+                  <span class="${textClass} ${done ? 'line-through' : ''}">${step}</span>
+                </li>
+              `;
+            }).join('')}
+          </ol>
+        </div>
+      `;
+
+      document.getElementById('modalFavBtn').addEventListener('click', () => toggleFavorite(r.id));
+
+      body.querySelectorAll('.ing-check').forEach(cb => {
+        cb.addEventListener('change', () => {
+          if (!state.checkedIngredients[r.id]) state.checkedIngredients[r.id] = {};
+          state.checkedIngredients[r.id][cb.dataset.ingKey] = cb.checked;
+          renderModalContent();
+        });
+      });
+
+      body.querySelectorAll('.step-item').forEach(li => {
+        li.addEventListener('click', () => {
+          const idx = li.dataset.stepIdx;
+          if (!state.completedSteps[r.id]) state.completedSteps[r.id] = {};
+          state.completedSteps[r.id][idx] = !state.completedSteps[r.id][idx];
+          renderModalContent();
+        });
+      });
+
+      document.getElementById('addMissingToShopBtn').addEventListener('click', () => {
+        let added = 0;
+        r.ingredients.forEach((grp, gIdx) => {
+          grp.items.forEach((ing, iIdx) => {
+            const key = `${gIdx}-${iIdx}`;
+            if (!checkedMap[key]) {
+              const exists = state.shoppingList.some(s => s.recipeTitle === r.title && s.text === ing);
+              if (!exists) {
+                state.shoppingList.push({
+                  id: `${r.id}-${key}-${Date.now()}`,
+                  recipeTitle: r.title,
+                  text: ing,
+                  checked: false
+                });
+                added++;
+              }
+            }
+          });
+        });
+        saveStorage();
+        renderShoppingList();
+        showToast(added > 0 ? `${added}件を買い物リストに追加しました` : '未チェックの材料はすべて追加済みです');
+      });
+    }
+
+    async function toggleWakeLock() {
+      const btn = document.getElementById('toggleWakeLockBtn');
+      if (state.wakeLock) {
+        releaseWakeLock();
+        return;
+      }
+      try {
+        if ('wakeLock' in navigator) {
+          state.wakeLock = await navigator.wakeLock.request('screen');
+          btn.textContent = '画面維持 ON';
+          btn.classList.add('bg-[#1E3A2F]', 'text-white');
+          showToast('調理中の画面スリープを防止します');
+        } else {
+          showToast('このブラウザは画面維持に非対応です');
+        }
+      } catch (e) {
+        showToast('画面維持を有効にできませんでした');
+      }
+    }
+
+    function releaseWakeLock() {
+      const btn = document.getElementById('toggleWakeLockBtn');
+      if (state.wakeLock) {
+        try { state.wakeLock.release(); } catch (e) {}
+        state.wakeLock = null;
+      }
+      btn.textContent = '画面維持 OFF';
+      btn.classList.remove('bg-[#1E3A2F]', 'text-white');
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.getElementById('viewHome').classList.toggle('hidden', tab !== 'home');
+      document.getElementById('viewFavorites').classList.toggle('hidden', tab !== 'favorites');
+      document.getElementById('viewShopping').classList.toggle('hidden', tab !== 'shopping');
+      document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.classList.toggle('text-[#1E3A2F]', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-[#6B6257]', !active);
+        btn.classList.toggle('font-medium', !active);
+      });
+    }
+
+    function renderAll() {
+      renderCategoryFilters();
+      renderIngredientTags();
+      renderRecipes();
+      renderFavorites();
+      renderShoppingList();
+    }
+
+    // Event Listeners
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      state.searchQuery = e.target.value;
+      renderRecipes();
+    });
+
+    document.getElementById('resetFiltersBtn').addEventListener('click', () => {
+      state.selectedCategory = 'すべて';
+      state.selectedTag = '';
+      state.searchQuery = '';
+      document.getElementById('searchInput').value = '';
+      renderAll();
+    });
+
+    document.getElementById('pickRandomBtn').addEventListener('click', () => {
+      const pool = getFilteredRecipes();
+      const source = pool.length ? pool : state.recipes;
+      const pick = source[Math.floor(Math.random() * source.length)];
+      const card = document.getElementById('randomPickCard');
+      card.classList.remove('hidden');
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs text-[#FCD34D] font-bold">${pick.category} ・ ${pick.servings || ''}</div>
+            <div class="text-base font-bold mt-0.5">${pick.title}</div>
+            <div class="text-xs text-[#D6E2DC]">${pick.subtitle || ''}</div>
+          </div>
+          <button type="button" id="openPickedBtn" class="shrink-0 px-3.5 py-2 rounded-xl bg-white text-[#1E3A2F] text-xs font-bold min-h-[40px]">
+            開く
+          </button>
+        </div>
+      `;
+      document.getElementById('openPickedBtn').addEventListener('click', () => openRecipeModal(pick.id));
+    });
+
+    document.querySelectorAll('.nav-tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', closeRecipeModal);
+    document.getElementById('recipeModal').addEventListener('click', (e) => {
+      if (e.target.id === 'recipeModal') closeRecipeModal();
+    });
+
+    document.getElementById('toggleFontBtn').addEventListener('click', () => {
+      state.fontLarge = !state.fontLarge;
+      document.getElementById('toggleFontBtn').textContent = state.fontLarge ? '文字: 大きめ' : '文字: 標準';
+      renderModalContent();
+    });
+
+    document.getElementById('toggleWakeLockBtn').addEventListener('click', toggleWakeLock);
+
+    document.getElementById('clearCheckedShoppingBtn').addEventListener('click', () => {
+      state.shoppingList = state.shoppingList.filter(i => !i.checked);
+      saveStorage();
+      renderShoppingList();
+      showToast('購入済みの項目を削除しました');
+    });
+
+    // Add Recipe Modal
+    document.getElementById('openAddModalBtn').addEventListener('click', () => {
+      document.getElementById('addRecipeModal').classList.remove('hidden');
+    });
+    document.getElementById('closeAddModalBtn').addEventListener('click', () => {
+      document.getElementById('addRecipeModal').classList.add('hidden');
+    });
+    document.getElementById('addRecipeForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const title = document.getElementById('inputTitle').value.trim();
+      const category = document.getElementById('inputCategory').value;
+      const servings = document.getElementById('inputServings').value.trim() || '2〜3人前';
+      const url = document.getElementById('inputUrl').value.trim();
+      const ingLines = document.getElementById('inputIngredients').value.split('\n').map(s => s.trim()).filter(Boolean);
+      const stepLines = document.getElementById('inputSteps').value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (!title || !url || !ingLines.length || !stepLines.length) return;
+
+      const newRecipe = {
+        id: 'custom-' + Date.now(),
+        title,
+        subtitle: 'ユーザー追加レシピ（概要欄より）',
+        category,
+        servings,
+        url,
+        tags: [],
+        isCustom: true,
+        ingredients: [{ group: '材料・調味料', items: ingLines }],
+        steps: stepLines
+      };
+      state.recipes.unshift(newRecipe);
+      saveStorage();
+      renderAll();
+      e.target.reset();
+      document.getElementById('addRecipeModal').classList.add('hidden');
+      showToast(`「${title}」を追加しました`);
+    });
+
+    document.getElementById('exportJsonBtn').addEventListener('click', () => {
+      const json = JSON.stringify(state.recipes, null, 2);
+      try {
+        navigator.clipboard.writeText(json).then(() => showToast('レシピJSONをコピーしました'));
+      } catch (err) {
+        const ta = document.createElement('textarea');
+        ta.value = json;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast('レシピJSONをコピーしました');
+      }
+    });
+
+    async function loadExternalRecipes() {
+      const badge = document.getElementById('dataSourceBadge');
+      try {
+        const res = await fetch('./recipes.json', { cache: 'no-store' });
+        if (!res.ok) throw new Error('not found');
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          const custom = state.recipes.filter(r => r.isCustom);
+          state.recipes = [...custom, ...data];
+          if (badge) badge.textContent = `全${data.length}品（自動同期）`;
+          renderAll();
+          return;
+        }
+      } catch (e) { /* fallback to built-in INITIAL_RECIPES when standalone */ }
+      if (badge) badge.textContent = `収録${INITIAL_RECIPES.length}品`;
+    }
+
+    // Init
+    loadStorage();
+    renderAll();
+    loadExternalRecipes();
+  </script>
+</body>
+</html>
