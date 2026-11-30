@@ -8,6 +8,7 @@ import urllib.request
 API_KEY = os.environ.get("YOUTUBE_API_KEY", "").strip()
 CHANNEL_HANDLE = "@sanpiryoron"
 OUTPUT_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "recipes.json")
+SHORTS_MAX_SECONDS = 185
 
 TAG_KEYWORDS = [
     "鶏もも", "鶏むね", "手羽", "ささみ", "豚バラ", "豚ロース", "豚薄切り", "豚肉", "牛肉", "ひき肉",
@@ -16,6 +17,10 @@ TAG_KEYWORDS = [
     "じゃがいも", "にんじん", "ごぼう", "れんこん", "きのこ", "しめじ", "しいたけ",
     "豆腐", "厚揚げ", "油揚げ", "卵", "生姜", "ニンニク", "ご飯", "うどん", "そば"
 ]
+
+STEP_LINE_RE = re.compile(r"^(?:[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮]|(?:\d+[\.．\)）]))\s*")
+ING_HEADER_RE = re.compile(r"(?:【\s*材料\s*】|\[\s*材料\s*\]|＜\s*材料\s*＞|<\s*材料\s*>|■\s*材料|◆\s*材料)")
+STEP_HEADER_RE = re.compile(r"(?:【\s*作り方\s*】|\[\s*作り方\s*\]|＜\s*作り方\s*>|<\s*作り方\s*>|■\s*作り方|◆\s*作り方)")
 
 
 def api_get(endpoint: str, params: dict) -> dict:
@@ -60,14 +65,37 @@ def get_videos_details(video_ids: list[str]) -> list[dict]:
     return videos
 
 
-def iso_duration_to_mmss(iso: str) -> str:
+def iso_duration_to_seconds(iso: str) -> int:
     m = re.match(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
     if not m:
-        return ""
+        return 0
     h, mn, s = int(m.group(1) or 0), int(m.group(2) or 0), int(m.group(3) or 0)
+    return h * 3600 + mn * 60 + s
+
+
+def iso_duration_to_mmss(iso: str) -> str:
+    total = iso_duration_to_seconds(iso)
+    if total <= 0:
+        return ""
+    h, rem = divmod(total, 3600)
+    mn, s = divmod(rem, 60)
     if h > 0:
         return f"{h}:{mn:02d}:{s:02d}"
     return f"{mn}:{s:02d}"
+
+
+def is_shorts_video(title: str, desc: str, duration_sec: int) -> bool:
+    if 0 < duration_sec <= SHORTS_MAX_SECONDS:
+        return True
+    combined = f"{title} {desc}".lower()
+    if "#shorts" in combined or "#ショート" in combined:
+        return True
+    return False
+
+
+def normalize_recipe_key(name: str) -> str:
+    s = re.sub(r"[【】\[\]「」『』()（）\s　・!！?？~〜\-ー]", "", name or "")
+    return s.lower()
 
 
 def infer_category(title: str, desc: str) -> str:
@@ -89,38 +117,54 @@ def extract_tags(text: str) -> list[str]:
 def parse_recipe_description(title: str, desc: str) -> dict | None:
     if not desc:
         return None
-    if ("【材料】" not in desc and "[材料]" not in desc) or ("【作り方】" not in desc and "[作り方]" not in desc):
+    m_ing_hdr = ING_HEADER_RE.search(desc)
+    if not m_ing_hdr:
         return None
 
-    # Extract recipe title & servings from line starting with ■ or ▪
     servings = "2〜3人前"
     recipe_title = title
     m_header = re.search(r"[■▪▪️]\s*([^\n]+)", desc)
     if m_header:
         header_line = m_header.group(1).strip()
-        m_serv = re.search(r"[（(]([^）)]+人前[^）)]*)[）)]", header_line)
-        if m_serv:
-            servings = m_serv.group(1).strip()
-            recipe_title = re.sub(r"[（(][^）)]+[）)]", "", header_line).strip() or title
+        if not header_line.startswith("材料") and not header_line.startswith("作り方"):
+            m_serv = re.search(r"[（(]([^）)]+人前[^）)]*)[）)]", header_line)
+            if m_serv:
+                servings = m_serv.group(1).strip()
+                recipe_title = re.sub(r"[（(][^）)]+[）)]", "", header_line).strip() or title
+            else:
+                recipe_title = header_line
+
+    after_ing = desc[m_ing_hdr.end():]
+    lines = after_ing.splitlines()
+
+    ing_lines = []
+    step_lines = []
+    in_steps = False
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not in_steps:
+            if STEP_HEADER_RE.match(line):
+                in_steps = True
+                continue
+            if STEP_LINE_RE.match(line):
+                in_steps = True
+                step_lines.append(line)
+                continue
+            if line.startswith("【賛否両論") or line.startswith("http") or line.startswith("#"):
+                break
+            if line:
+                ing_lines.append(line)
         else:
-            recipe_title = header_line
-
-    # Split ingredients and steps blocks
-    m_ing = re.search(r"(?:【材料】|\[材料\])\s*\n([\s\S]*?)(?=【作り方】|\[作り方\])", desc)
-    m_step = re.search(r"(?:【作り方】|\[作り方\])\s*\n([\s\S]*?)(?=\n\s*(?:【賛否両論|http|#|$))", desc)
-    if not m_ing or not m_step:
-        return None
-
-    ing_block = m_ing.group(1).strip()
-    step_block = m_step.group(1).strip()
+            if not line or line.startswith("【") or line.startswith("[賛否") or line.startswith("http") or line.startswith("#"):
+                if step_lines:
+                    break
+                continue
+            step_lines.append(line)
 
     ingredients_groups = []
     base_items = []
-    for raw_line in ing_block.splitlines():
-        line = raw_line.strip()
-        if not line:
-            continue
-        # Check grouped seasoning like A（...） or B（...）
+    for line in ing_lines:
         m_grp = re.match(r"^([A-ZＡ-Ｚ](?:[　\s]*※[^（(]*)?)[（(](.+)[）)]$", line)
         if m_grp:
             grp_name = f"合わせ調味料 {m_grp.group(1).strip()}"
@@ -138,14 +182,11 @@ def parse_recipe_description(title: str, desc: str) -> dict | None:
 
     steps = []
     current_step = ""
-    for raw_line in step_block.splitlines():
-        line = raw_line.strip()
-        if not line or line.startswith("【") or line.startswith("http") or line.startswith("#"):
-            break
-        if re.match(r"^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫\d]+[\.．\s]?", line):
+    for line in step_lines:
+        if STEP_LINE_RE.match(line):
             if current_step:
                 steps.append(current_step)
-            current_step = re.sub(r"^[①②③④⑤⑥⑦⑧⑨⑩⑪⑫\d]+[\.．\s]*", "", line).strip()
+            current_step = STEP_LINE_RE.sub("", line).strip()
         else:
             current_step = f"{current_step} {line}".strip()
     if current_step:
@@ -172,32 +213,47 @@ def main():
     print(f"Found {len(video_ids)} total videos in {CHANNEL_HANDLE}")
 
     details = get_videos_details(video_ids)
-    recipes = []
+    dedup_map: dict[str, tuple[int, dict]] = {}
+    skipped_shorts = 0
+
     for v in details:
         vid = v.get("id", "")
         snippet = v.get("snippet", {})
         content = v.get("contentDetails", {})
         title = snippet.get("title", "")
         desc = snippet.get("description", "")
+        iso_dur = content.get("duration", "")
+        dur_sec = iso_duration_to_seconds(iso_dur)
+
+        if is_shorts_video(title, desc, dur_sec):
+            skipped_shorts += 1
+            continue
+
         parsed = parse_recipe_description(title, desc)
         if not parsed:
             continue
 
-        recipes.append({
+        recipe_obj = {
             "id": vid,
             "title": parsed["recipeTitle"],
             "subtitle": title,
             "category": infer_category(title, desc),
             "servings": parsed["servings"],
-            "duration": iso_duration_to_mmss(content.get("duration", "")),
+            "duration": iso_duration_to_mmss(iso_dur),
             "publishedAt": (snippet.get("publishedAt", "") or "")[:10],
             "url": f"https://www.youtube.com/watch?v={vid}",
             "tags": extract_tags(f"{title} {desc}"),
             "ingredients": parsed["ingredients"],
             "steps": parsed["steps"],
-        })
+        }
 
-    print(f"Extracted {len(recipes)} recipes with structured descriptions.")
+        key = normalize_recipe_key(parsed["recipeTitle"]) or vid
+        prev = dedup_map.get(key)
+        if prev is None or dur_sec > prev[0]:
+            dedup_map[key] = (dur_sec, recipe_obj)
+
+    recipes = [item[1] for item in dedup_map.values()]
+    print(f"Skipped {skipped_shorts} shorts; extracted {len(recipes)} unique recipes.")
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         json.dump(recipes, f, ensure_ascii=False, indent=2)
 
