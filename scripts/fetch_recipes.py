@@ -18,9 +18,31 @@ TAG_KEYWORDS = [
     "豆腐", "厚揚げ", "油揚げ", "卵", "生姜", "ニンニク", "ご飯", "うどん", "そば"
 ]
 
-STEP_LINE_RE = re.compile(r"^(?:[①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮]|(?:\d+[\.．\)）]))\s*")
+CIRCLED_MAP = {c: i + 1 for i, c in enumerate("①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳")}
+STEP_PREFIX_RE = re.compile(r"^(?:([①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳])|(\d+)[\.．\)）])([ \t　]*)(.*)$")
+REF_PARTICLE_RE = re.compile(r"^[のとをにへがはもや、,・〜～]")
 ING_HEADER_RE = re.compile(r"(?:【\s*材料\s*】|\[\s*材料\s*\]|＜\s*材料\s*＞|<\s*材料\s*>|■\s*材料|◆\s*材料)")
 STEP_HEADER_RE = re.compile(r"(?:【\s*作り方\s*】|\[\s*作り方\s*\]|＜\s*作り方\s*>|<\s*作り方\s*>|■\s*作り方|◆\s*作り方)")
+
+
+def match_new_step(line: str, expected_next: int) -> tuple[int, str] | None:
+    """Return (step_num, body_text) only when line genuinely starts a new step."""
+    m = STEP_PREFIX_RE.match(line)
+    if not m:
+        return None
+    circled, digits, space, rest = m.groups()
+    num = CIRCLED_MAP[circled] if circled else int(digits)
+
+    # If immediately followed by a Japanese particle/punctuation (e.g. "②の肉を", "①と②を"),
+    # it is a back-reference inside a wrapped sentence, not a new step header.
+    if not space and REF_PARTICLE_RE.match(rest):
+        return None
+
+    # Once steps have started, avoid splitting on a smaller/repeated number (e.g. wrapped "① キャベツ...")
+    if expected_next > 1 and num < expected_next:
+        return None
+
+    return num, rest.strip()
 
 
 def api_get(endpoint: str, params: dict) -> dict:
@@ -147,7 +169,7 @@ def parse_recipe_description(title: str, desc: str) -> dict | None:
             if STEP_HEADER_RE.match(line):
                 in_steps = True
                 continue
-            if STEP_LINE_RE.match(line):
+            if match_new_step(line, 1) is not None:
                 in_steps = True
                 step_lines.append(line)
                 continue
@@ -182,13 +204,15 @@ def parse_recipe_description(title: str, desc: str) -> dict | None:
 
     steps = []
     current_step = ""
+    last_step_num = 0
     for line in step_lines:
-        if STEP_LINE_RE.match(line):
+        matched = match_new_step(line, last_step_num + 1)
+        if matched is not None:
             if current_step:
                 steps.append(current_step)
-            current_step = STEP_LINE_RE.sub("", line).strip()
+            last_step_num, current_step = matched
         else:
-            current_step = f"{current_step} {line}".strip()
+            current_step = f"{current_step}{line}".strip()
     if current_step:
         steps.append(current_step)
 
